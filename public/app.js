@@ -48,8 +48,8 @@ const CURATED_GIFS = [
 
 /* ========= APP STATE ========= */
 let selectedRole = 'sahil';
-let currentUser = localStorage.getItem('khushil_u2_user') || '';
-let savedPass = localStorage.getItem('khushil_u2_pass') || '';
+let currentUser = sessionStorage.getItem('khushil_u2_user') || '';
+let savedPass = ''; // passcode kept in memory only — never persisted to storage
 let optIn1111 = localStorage.getItem('khushil_optin_1111') !== '0';
 let last1111Key = localStorage.getItem('khushil_last_1111') || '';
 let socket = null;
@@ -60,6 +60,32 @@ let lastMsgCount = 0;
 
 function esc(str) {
   return String(str || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+// Only allow http(s) image URLs or image data/blob URLs; reject anything else (e.g. javascript:)
+function safeMediaSrc(url) {
+  const u = String(url || '');
+  if (/^https?:\/\//i.test(u)) return u;
+  if (/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(u)) return u;
+  if (/^blob:/i.test(u)) return u;
+  return '';
+}
+
+// Visible banner shown whenever this device's location is being shared (privacy-forward)
+function showLocBanner(on) {
+  let b = document.getElementById('loc-live-banner');
+  if (on) {
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'loc-live-banner';
+      b.className = 'loc-banner';
+      b.innerHTML = '<span class="dot"></span> Location sharing is ON — your partner can see your live pin';
+      const mapTab = document.getElementById('tab-map');
+      if (mapTab) mapTab.prepend(b);
+    }
+  } else if (b) {
+    b.remove();
+  }
 }
 
 function toast(msg) {
@@ -105,9 +131,8 @@ async function doLogin() {
       return;
     }
     currentUser = selectedRole;
-    savedPass = pass;
-    localStorage.setItem('khushil_u2_user', currentUser);
-    localStorage.setItem('khushil_u2_pass', savedPass);
+    savedPass = pass; // in-memory only
+    sessionStorage.setItem('khushil_u2_user', currentUser); // role name only, not the passcode
     SFX.win();
     startApp();
   } catch {
@@ -116,8 +141,8 @@ async function doLogin() {
 }
 
 function logout() {
-  localStorage.removeItem('khushil_u2_user');
-  localStorage.removeItem('khushil_u2_pass');
+  sessionStorage.removeItem('khushil_u2_user');
+  savedPass = '';
   location.reload();
 }
 
@@ -227,8 +252,14 @@ function startApp() {
   });
 
   socket.on('request_gps_ping', () => {
-    if (navigator.geolocation) {
+    if (!navigator.geolocation) return;
+    // Consensual: the person sees the request and must allow it — no silent location pull.
+    if (confirm('Your partner is asking to see your live location. Share it now?')) {
+      toast('Sharing your location 📍');
+      showLocBanner(true);
       navigator.geolocation.getCurrentPosition(sendGPSCoords, () => {}, { enableHighAccuracy: true, timeout: 12000 });
+    } else {
+      toast('Location request declined');
     }
   });
 
@@ -257,20 +288,9 @@ function startApp() {
 }
 
 async function sendTelemetry() {
-  if (!socket || currentUser !== 'khushi') return;
-  let bat = null;
-  try {
-    if (navigator.getBattery) {
-      const b = await navigator.getBattery();
-      bat = Math.round(b.level * 100);
-    }
-  } catch {}
-  socket.emit('client_telemetry', {
-    activeTab,
-    visible: !document.hidden,
-    battery: bat,
-    gpsActive: gpsWatchId !== null
-  });
+  // Presence only. No covert device reporting (battery / screen-visibility / active-tab / GPS state).
+  if (!socket) return;
+  socket.emit('client_telemetry', { online: true });
 }
 document.addEventListener('visibilitychange', sendTelemetry);
 
@@ -749,12 +769,14 @@ function toggleLiveGPS() {
     navigator.geolocation.clearWatch(gpsWatchId);
     gpsWatchId = null;
     btn.textContent = '📡 Share My Exact GPS';
+    showLocBanner(false);
     sendTelemetry();
     toast('Live GPS paused');
     return;
   }
   if (!navigator.geolocation) return toast('GPS unavailable in this browser');
   btn.textContent = '🟢 Live GPS ON (Stop)';
+  showLocBanner(true);
   toast('Locating exact GPS position... 🛰️');
   gpsWatchId = navigator.geolocation.watchPosition(
     sendGPSCoords,
@@ -787,7 +809,7 @@ function openPartnerInGoogleMaps() {
   const partner = currentUser === 'sahil' ? 'khushi' : 'sahil';
   const c = state?.coords?.[partner];
   if (!c) return toast('Partner location is currently hidden');
-  window.open(`https://www.google.com/maps?q=${c.lat},${c.lng}`, '_blank');
+  window.open(`https://www.google.com/maps?q=${c.lat},${c.lng}`, '_blank', 'noopener');
 }
 
 function safePing(msg) {
@@ -1105,7 +1127,8 @@ function renderAll() {
     let bodyHtml = '';
     if (m.type === 'sticker') bodyHtml = renderStickerBubble(m.stickerId);
     else if (m.type === 'image' || m.type === 'gif') {
-      bodyHtml = `<img class="msg-media" src="${esc(m.media)}" alt="media" />` + (m.text ? `<div style="margin-top:5px;">${esc(m.text)}</div>` : '');
+      const src = safeMediaSrc(m.media);
+      bodyHtml = (src ? `<img class="msg-media" src="${esc(src)}" alt="media" loading="lazy" />` : `<div class="msg-meta">⚠️ media blocked</div>`) + (m.text ? `<div style="margin-top:5px;">${esc(m.text)}</div>` : '');
     } else {
       bodyHtml = `<div>${esc(m.text)}</div>`;
     }

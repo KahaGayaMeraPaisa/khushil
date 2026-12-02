@@ -240,7 +240,22 @@ app.get('/health', (_req, res) => {
   });
 });
 
-app.post('/api/auth', (req, res) => {
+// Simple in-memory brute-force throttle for the login endpoint (per IP).
+const authHits = new Map();
+function authThrottle(req, res, next) {
+  const ip = req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket.remoteAddress || 'unknown';
+  const now = Date.now();
+  const rec = authHits.get(ip) || { count: 0, reset: now + 60000 };
+  if (now > rec.reset) { rec.count = 0; rec.reset = now + 60000; }
+  rec.count += 1;
+  authHits.set(ip, rec);
+  if (rec.count > 10) {
+    return res.status(429).json({ ok: false, error: 'Too many attempts — wait a minute and try again.' });
+  }
+  next();
+}
+
+app.post('/api/auth', authThrottle, (req, res) => {
   const { user, passcode } = req.body || {};
   if (!['sahil', 'khushi'].includes(user)) {
     return res.status(400).json({ ok: false, error: 'Select Sahil or Khushi' });
@@ -272,10 +287,17 @@ app.get('/api/gifs', async (req, res) => {
   }
 });
 
+// Allowed browser origins for the realtime socket. Same-origin covers the deployed app;
+// add any extra hosts via ALLOWED_ORIGINS (comma-separated) in the environment.
+const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || '')
+  .split(',').map((o) => o.trim()).filter(Boolean);
+const DEFAULT_ORIGINS = ['https://khushil.onrender.com', 'http://localhost:3000'];
+const SOCKET_ORIGINS = ALLOWED_ORIGINS.length ? ALLOWED_ORIGINS : DEFAULT_ORIGINS;
+
 const server = http.createServer(app);
 const io = new Server(server, {
   maxHttpBufferSize: 16 * 1024 * 1024,
-  cors: { origin: '*' }
+  cors: { origin: SOCKET_ORIGINS, credentials: true }
 });
 
 const onlineUsers = { sahil: new Set(), khushi: new Set() };
@@ -369,19 +391,11 @@ io.on('connection', (socket) => {
   socket.emit('state_sync', buildStateForUser(user));
   emitPresence();
 
-  // Telemetry from Khushi's open app tab for Sahil's Admin Panel
-  socket.on('client_telemetry', (info) => {
-    if (user !== 'khushi' || !info) return;
-    if (info.activeTab) telemetry.khushi.activeTab = String(info.activeTab).slice(0, 30);
-    if (typeof info.visible === 'boolean') telemetry.khushi.visible = info.visible;
-    if (typeof info.battery === 'number') telemetry.khushi.battery = info.battery;
-    if (typeof info.gpsActive === 'boolean') telemetry.khushi.gpsActive = info.gpsActive;
-    telemetry.khushi.lastSeen = istTime();
-    emitToUser('sahil', 'presence', {
-      sahil: onlineUsers.sahil.size > 0,
-      khushi: onlineUsers.khushi.size > 0,
-      telemetry: telemetry.khushi
-    });
+  // Presence heartbeat only. Covert device telemetry (active tab, screen on/off, battery,
+  // GPS state) is intentionally no longer collected or broadcast.
+  socket.on('client_telemetry', () => {
+    if (user === 'khushi') telemetry.khushi.lastSeen = istTime();
+    emitPresence();
   });
 
   socket.on('typing', (isTyping) => {
