@@ -204,7 +204,6 @@ function startApp() {
     document.getElementById('p-dot').classList.toggle('on', isOn);
     document.getElementById('p-text').textContent =
       `${partner === 'sahil' ? 'Sahil' : 'Khushi'} ${isOn ? 'online now' : 'away'} • ${currentUser === 'sahil' ? 'Sahil 👑' : 'Khushi 💖'}`;
-    if (currentUser === 'sahil' && p.telemetry) renderAdminTelemetry(p.telemetry, !!p.khushi);
   });
 
   socket.on('partner_typing', ({ isTyping }) => {
@@ -261,11 +260,6 @@ function startApp() {
     } else {
       toast('Location request declined');
     }
-  });
-
-  socket.on('remote_nav', ({ tab }) => {
-    const btn = document.querySelector(`nav.bottom-nav button[data-tab="${tab}"]`);
-    if (btn) openTab(tab, btn, true);
   });
 
   // WebRTC Call Signaling
@@ -1192,15 +1186,10 @@ function renderAll() {
     ? `<b>${v.sahil === v.khushi ? '🎉 IT\'S A MATCH!' : '😂 Split Vote!'}</b><br/>Sahil: <b>${v.sahil}</b> • Khushi: <b>${v.khushi}</b>`
     : `${(v.sahil ? 1 : 0) + (v.khushi ? 1 : 0)}/2 voted — reveals once both vote!`;
 
-  // Admin Panel Controls (Sahil only)
-  if (currentUser === 'sahil' && state.admin) {
-    document.getElementById('adm-stealth-loc').checked = !!state.admin.stealthLocation;
-    document.getElementById('adm-stealth-pres').checked = !!state.admin.stealthPresence;
-    document.getElementById('adm-stealth-rec').checked = !!state.admin.stealthReceipts;
-    document.getElementById('adm-lock-map').checked = state.admin.lockedTabs.includes('map');
-    document.getElementById('adm-lock-arcade').checked = state.admin.lockedTabs.includes('arcade');
-    document.getElementById('adm-theme-select').value = state.theme || 'cyber-aurora';
-    if (state.telemetry) renderAdminTelemetry(state.telemetry, !!presence.khushi);
+  // Admin Panel Controls (Sahil only) — theme selector only; stealth/lock controls removed.
+  if (currentUser === 'sahil') {
+    const themeSel = document.getElementById('adm-theme-select');
+    if (themeSel) themeSel.value = state.theme || 'cyber-aurora';
   }
 
   // Badges

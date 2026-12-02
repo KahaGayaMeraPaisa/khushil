@@ -356,15 +356,10 @@
             <span class="pill gold">Admin Exclusive</span>
           </div>
           <p style="margin:0 0 10px; font-size:12px; color:var(--muted);">
-            Only your Sahil account can see or use these controls. Khushi has zero access to this panel or your hidden stealth data.
+            Shared controls for little surprises — fireworks, love notes and the app theme. Location is mutual: either of you can ask, and the other sees the request and chooses to share.
           </p>
-          <div id="adm-telemetry" style="background:rgba(0,0,0,0.35); border-radius:14px; padding:11px; border:1px solid var(--border); font-size:13px;">
-            Waiting for Khushi's live app session...
-          </div>
           <div class="row" style="margin-top:10px;">
-            <button class="btn cool small" onclick="socket.emit('admin_request_gps'); toast('Pinged Khushi app for fresh GPS 🛰️')">📡 Refresh Khushi GPS</button>
-            <button class="btn secondary small" onclick="socket.emit('admin_switch_khushi_tab',{tab:'chat'}); toast('Guided Khushi to Chat 💬')">💬 Pull to Chat</button>
-            <button class="btn secondary small" onclick="socket.emit('admin_switch_khushi_tab',{tab:'map'}); toast('Guided Khushi to Map 🌍')">🌍 Pull to Map</button>
+            <button class="btn cool small" onclick="socket.emit('admin_request_gps'); toast('Asked Khushi to share her location 🛰️')">📡 Ask Khushi to Share Location</button>
           </div>
         </div>
 
@@ -393,28 +388,7 @@
         </div>
 
         <div class="card neon-cyan">
-          <div class="card-head"><div class="card-title">👻 Sahil Stealth &amp; App Controls</div></div>
-          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-            <span style="font-size:13px;">Hide My GPS Pin from Khushi</span>
-            <label class="switch"><input type="checkbox" id="adm-stealth-loc" onchange="adminToggleSetting('stealthLocation', this.checked)" /><span class="slider"></span></label>
-          </div>
-          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-            <span style="font-size:13px;">Appear Offline to Khushi</span>
-            <label class="switch"><input type="checkbox" id="adm-stealth-pres" onchange="adminToggleSetting('stealthPresence', this.checked)" /><span class="slider"></span></label>
-          </div>
-          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-            <span style="font-size:13px;">Read Messages Without "Seen"</span>
-            <label class="switch"><input type="checkbox" id="adm-stealth-rec" onchange="adminToggleSetting('stealthReceipts', this.checked)" /><span class="slider"></span></label>
-          </div>
-          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-            <span style="font-size:13px;">Lock Map Tab for Khushi</span>
-            <label class="switch"><input type="checkbox" id="adm-lock-map" onchange="adminToggleLockTab('map', this.checked)" /><span class="slider"></span></label>
-          </div>
-          <div class="row" style="justify-content:space-between; margin-bottom:12px;">
-            <span style="font-size:13px;">Lock Arcade Tab for Khushi</span>
-            <label class="switch"><input type="checkbox" id="adm-lock-arcade" onchange="adminToggleLockTab('arcade', this.checked)" /><span class="slider"></span></label>
-          </div>
-
+          <div class="card-head"><div class="card-title">🎨 App Theme &amp; Controls</div></div>
           <label style="font-size:12px; color:var(--muted); display:block; margin-bottom:6px;">Global Visual Theme:</label>
           <select id="adm-theme-select" onchange="adminSetTheme(this.value)" style="margin-bottom:12px;">
             <option value="cyber-aurora">🌌 Cyber Aurora (Neon Pink + Cyan)</option>

@@ -60,9 +60,6 @@ function createDefaultState() {
   return {
     theme: 'cyber-aurora',
     admin: {
-      stealthLocation: false,
-      stealthPresence: false,
-      stealthReceipts: false,
       lockedTabs: []
     },
     meetupDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
@@ -308,13 +305,11 @@ const telemetry = {
 
 function buildStateForUser(targetUser) {
   if (targetUser === 'sahil') {
-    return Object.assign({}, state, {
-      telemetry: telemetry.khushi
-    });
+    return Object.assign({}, state);
   }
-  // Filtered view for Khushi — no admin panel/settings, respects Sahil's stealth privacy controls
+  // Filtered view for Khushi — no admin panel/settings. Location is mutual & consensual.
   const filteredCoords = {
-    sahil: state.admin.stealthLocation ? null : state.coords.sahil,
+    sahil: state.coords.sahil,
     khushi: state.coords.khushi
   };
   return {
@@ -339,20 +334,13 @@ function buildStateForUser(targetUser) {
 }
 
 function emitPresence() {
+  // Symmetric, honest presence — both partners see the same online/offline truth.
+  const payload = {
+    sahil: onlineUsers.sahil.size > 0,
+    khushi: onlineUsers.khushi.size > 0
+  };
   for (const [, sock] of io.sockets.sockets) {
-    const u = sock.data.user;
-    if (u === 'sahil') {
-      sock.emit('presence', {
-        sahil: onlineUsers.sahil.size > 0,
-        khushi: onlineUsers.khushi.size > 0,
-        telemetry: telemetry.khushi
-      });
-    } else {
-      sock.emit('presence', {
-        sahil: state.admin.stealthPresence ? false : onlineUsers.sahil.size > 0,
-        khushi: onlineUsers.khushi.size > 0
-      });
-    }
+    sock.emit('presence', payload);
   }
 }
 
@@ -399,7 +387,6 @@ io.on('connection', (socket) => {
   });
 
   socket.on('typing', (isTyping) => {
-    if (user === 'sahil' && state.admin.stealthPresence) return;
     emitToUser(partner, 'partner_typing', { user, isTyping: !!isTyping });
   });
 
@@ -449,7 +436,6 @@ io.on('connection', (socket) => {
   });
 
   socket.on('mark_seen', () => {
-    if (user === 'sahil' && state.admin.stealthReceipts) return;
     let changed = false;
     const t = istTime();
     state.messages.forEach((m) => {
@@ -683,28 +669,17 @@ io.on('connection', (socket) => {
 
   socket.on('admin_update_settings', (patch) => {
     if (!requireSahil() || !patch) return;
-    if (typeof patch.stealthLocation === 'boolean') state.admin.stealthLocation = patch.stealthLocation;
-    if (typeof patch.stealthPresence === 'boolean') state.admin.stealthPresence = patch.stealthPresence;
-    if (typeof patch.stealthReceipts === 'boolean') state.admin.stealthReceipts = patch.stealthReceipts;
-    if (Array.isArray(patch.lockedTabs)) {
-      state.admin.lockedTabs = patch.lockedTabs.filter((t) => ['snaps', 'map', 'arcade'].includes(t));
-    }
+    // Theme only. Covert stealth modes and forced tab-locks have been removed.
     if (['cyber-aurora', 'royal-gold', 'sakura-neon', 'midnight-crimson'].includes(patch.theme)) {
       state.theme = patch.theme;
     }
     emitState();
-    emitPresence();
   });
 
+  // Consensual location request — the partner's app shows an allow/decline prompt.
   socket.on('admin_request_gps', () => {
     if (!requireSahil()) return;
     emitToUser('khushi', 'request_gps_ping');
-  });
-
-  socket.on('admin_switch_khushi_tab', ({ tab }) => {
-    if (!requireSahil()) return;
-    if (!['home', 'chat', 'snaps', 'map', 'arcade'].includes(tab)) return;
-    emitToUser('khushi', 'remote_nav', { tab });
   });
 
   socket.on('admin_delete_msg', ({ id }) => {
