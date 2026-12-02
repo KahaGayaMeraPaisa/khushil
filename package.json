@@ -1,7 +1,7 @@
 {
   "name": "khushil-ultra",
   "version": "2.0.0",
-  "description": "Khushil Ultra \u2014 High-Tech Real-Time Couple App for Sahil & Khushi",
+  "description": "Khushil Ultra — High-Tech Real-Time Couple App for Sahil & Khushi",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
